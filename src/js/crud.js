@@ -47,5 +47,18 @@ window.linkService = {
             // Fallback content if everything fails
             return [];
         }
+    },
+
+    // Método para eliminar un enlace
+    delete: async (id) => {
+        console.log('Deleting link:', id);
+        if (window.initialData && window.initialData.links) {
+            const index = window.initialData.links.findIndex(link => link.id === id);
+            if (index !== -1) {
+                window.initialData.links.splice(index, 1);
+                return true;
+            }
+        }
+        return false;
     }
 };

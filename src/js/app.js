@@ -143,13 +143,26 @@ function renderLinks() {
 }
 
 function createLinkCard(link) {
-    const card = document.createElement('a');
-    card.href = link.url;
+    const card = document.createElement('div');
+    // card.href = link.url; // Removed as it's not an <a> tag anymore
     card.className = 'link-card';
-    card.target = '_blank'; // Requirement: Open in new tab
-    card.rel = 'noopener noreferrer';
+
+    // Handle card click to open link
+    card.onclick = (e) => {
+        window.open(link.url, '_blank', 'noopener,noreferrer');
+    };
 
     const domain = new URL(link.url).hostname.replace('www.', '');
+
+    // Delete Button
+    const deleteBtn = document.createElement('button');
+    deleteBtn.className = 'btn-delete-card';
+    deleteBtn.innerHTML = '&times;'; // HTML entity for multiplication sign (X)
+    deleteBtn.title = 'Eliminar enlace';
+    deleteBtn.onclick = (e) => {
+        e.stopPropagation(); // Prevent card click
+        deleteLink(link.id);
+    };
 
     card.innerHTML = `
         <div class="card-header">
@@ -164,7 +177,30 @@ function createLinkCard(link) {
             ${(link.tags || []).slice(0, 3).map(tag => `<span class="tag">#${tag}</span>`).join('')}
         </div>
     `;
+
+    card.appendChild(deleteBtn);
     return card;
+}
+
+async function deleteLink(id) {
+    if (confirm('¿Estás seguro de que quieres eliminar este enlace?')) {
+        try {
+            const success = await window.linkService.delete(id);
+            if (success) {
+                // Remove from state if not sharing reference (though likely sharing)
+                // But just in case, let's filter just to be safe if reference broken
+                // state.links = state.links.filter(l => l.id !== id); 
+                // Since we rely on index splicing in crud, we re-render
+                renderLinks();
+                console.log('Enlace eliminado');
+            } else {
+                alert('No se pudo eliminar el enlace. Intenta recargar la página.');
+            }
+        } catch (error) {
+            console.error('Error deleting link:', error);
+            alert('Error al eliminar');
+        }
+    }
 }
 
 /**
@@ -225,11 +261,19 @@ function setupEventListeners() {
         try {
             const createdLink = await window.linkService.create(newLinkData);
             if (createdLink) {
-                // Update local state
-                state.links.unshift(createdLink);
+                // Update local state is handled by reference, re-render is enough
                 renderLinks();
                 closeModal();
-                alert('¡Enlace agregado correctamente!');
+
+                // Trigger Confetti
+                if (window.confetti) {
+                    window.confetti({
+                        particleCount: 100,
+                        spread: 70,
+                        origin: { y: 0.6 }
+                    });
+                }
+                console.log('¡Enlace agregado correctamente!');
             }
         } catch (error) {
             console.error('Error adding link:', error);
